@@ -1225,10 +1225,23 @@ async function kasirBayarBanyak(p) {
       createdAt: now
     });
   });
+  // Kredit yang cicilannya sudah lunas total otomatis masuk arsip.
+  const lunas = [];
+  [...new Set(clean.map((it) => it.id))].forEach((id) => {
+    const credit = creditMap[id];
+    if (!credit.archived && (paid[id] || 0) + (running[id] || 0) >= credit.tenor * credit.installment) {
+      lunas.push(credit);
+      ops.push((batch) => batch.set(doc(d, "credits", id), { archived: true, archivedAt: now }, { merge: true }));
+    }
+  });
   ops.push((batch) => setOp(batch, p.requestId, "kasirBayarBanyak"));
   await commitOps(ops);
   const data = await fetchAll();
-  return { data, message: clean.length + " pembayaran tersimpan." };
+  let message = clean.length + " pembayaran tersimpan.";
+  if (lunas.length) {
+    message += " " + lunas.length + " kredit lunas dan masuk arsip (" + lunas.map((c) => c.id).join(", ") + ").";
+  }
+  return { data, message };
 }
 
 async function kasirBayar(p) {
@@ -1423,6 +1436,14 @@ async function kasirMulaiImpor(payload) {
   const byId = {};
   credits.forEach((c) => { byId[c.id] = c; });
   plan.credits.forEach((c) => { byId[c.id] = c; });
+  const paid = {};
+  ps.docs.forEach((x) => {
+    const pay = normalizePayment(x.data());
+    paid[pay.id] = (paid[pay.id] || 0) + pay.amount;
+  });
+  plan.payments.forEach((pay) => {
+    paid[pay.id] = (paid[pay.id] || 0) + pay.amount;
+  });
   const now = new Date().toISOString();
   const ops = [];
   plan.credits.forEach((c) => {
@@ -1451,6 +1472,12 @@ async function kasirMulaiImpor(payload) {
       version: 1,
       createdAt: now
     }));
+  });
+  // Kredit hasil impor yang sudah lunas total langsung masuk arsip.
+  Object.values(byId).forEach((c) => {
+    if (!c.archived && paid[c.id] >= c.tenor * c.installment) {
+      ops.push((batch) => batch.set(doc(d, "credits", c.id), { archived: true, archivedAt: now }, { merge: true }));
+    }
   });
   ops.push((batch) => setOp(batch, payload.requestId, "kasirMulaiImpor"));
   await commitOps(ops);
