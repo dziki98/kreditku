@@ -976,11 +976,10 @@ window.__kkReady = new Promise(function(resolve,reject){
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import {
-  getFirestore, collection, doc, getDocs, runTransaction
+  getFirestore, collection, doc, getDoc, getDocs, writeBatch, setDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 // ================= KONFIGURASI FIREBASE =================
-// Ganti dengan config dari Firebase Console -> Project Settings -> Your apps (Web).
 const firebaseConfig = {
   apiKey: "AIzaSyASPbI6W8gLgmmT_NGsXdnCQXLqriPzxNs",
   authDomain: "kreditku-app-b7624.firebaseapp.com",
@@ -993,10 +992,8 @@ const firebaseConfig = {
 
 let db = null;
 try {
-  if (!/^ISI/.test(String(firebaseConfig.projectId || ""))) {
-    const app = initializeApp(firebaseConfig);
-    db = getFirestore(app);
-  }
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
 } catch (err) {
   console.error("Firebase init gagal:", err);
 }
@@ -1010,7 +1007,7 @@ function fmtRp(n) {
   return "Rp" + Math.round(Number(n) || 0).toLocaleString("id-ID");
 }
 function requireDb() {
-  if (!db) throw Error("Firebase belum dikonfigurasi. Isi firebaseConfig di index.html.");
+  if (!db) throw Error("Firebase belum dikonfigurasi. Periksa sambungan internet lalu muat ulang.");
   return db;
 }
 function validateTanggal(s) {
@@ -1102,14 +1099,27 @@ async function fetchAll() {
 function opDocId(requestId) {
   return String(requestId).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 200);
 }
-async function checkOp(tx, requestId) {
+async function checkOp(requestId) {
   if (!requestId) return false;
-  const snap = await tx.get(doc(db, "ops", opDocId(requestId)));
+  const snap = await getDoc(doc(db, "ops", opDocId(requestId)));
   return snap.exists();
 }
-function markOp(tx, requestId, fn) {
-  if (!requestId) return;
-  tx.set(doc(db, "ops", opDocId(requestId)), { fn, at: new Date().toISOString() });
+function opRef(requestId) {
+  return requestId ? doc(db, "ops", opDocId(requestId)) : null;
+}
+function setOp(batch, requestId, fn) {
+  const ref = opRef(requestId);
+  if (ref) batch.set(ref, { fn, at: new Date().toISOString() });
+}
+// Firestore membatasi satu batch maksimal 500 operasi.
+async function commitOps(ops) {
+  const d = requireDb();
+  const chunkSize = 400;
+  for (let i = 0; i < ops.length; i += chunkSize) {
+    const batch = writeBatch(d);
+    ops.slice(i, i + chunkSize).forEach((fn) => fn(batch));
+    await batch.commit();
+  }
 }
 function sortPayments(payments) {
   return payments.sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
@@ -1122,21 +1132,25 @@ async function kasirMuat() {
 async function kasirKredit(p) {
   const d = requireDb();
   const v = validKredit(p);
-  const created = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return null;
-    const cs = await tx.get(collection(d, "credits"));
-    let max = 0;
-    cs.docs.forEach((x) => {
-      const m = /^K(\d+)$/.exec(x.id);
-      if (m) max = Math.max(max, Number(m[1]));
-    });
-    let n = max + 1;
-    let id = "K" + String(n).padStart(3, "0");
-    while (cs.docs.some((x) => x.id === id)) {
-      n++;
-      id = "K" + String(n).padStart(3, "0");
-    }
-    tx.set(doc(d, "credits", id), {
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Kredit sudah tersimpan." };
+  }
+  const cs = await getDocs(collection(d, "credits"));
+  let max = 0;
+  cs.docs.forEach((x) => {
+    const m = /^K(\d+)$/.exec(x.id);
+    if (m) max = Math.max(max, Number(m[1]));
+  });
+  let n = max + 1;
+  let id = "K" + String(n).padStart(3, "0");
+  while (cs.docs.some((x) => x.id === id)) {
+    n++;
+    id = "K" + String(n).padStart(3, "0");
+  }
+  const now = new Date().toISOString();
+  await commitOps([
+    (batch) => batch.set(doc(d, "credits", id), {
       id,
       name: v.nama,
       item: v.barang,
@@ -1146,16 +1160,12 @@ async function kasirKredit(p) {
       start: v.mulai,
       installment: v.setoran,
       archived: false,
-      createdAt: new Date().toISOString()
-    });
-    markOp(tx, p.requestId, "kasirKredit");
-    return { id };
-  });
+      createdAt: now
+    }),
+    (batch) => setOp(batch, p.requestId, "kasirKredit")
+  ]);
   const data = await fetchAll();
-  return {
-    data,
-    message: created ? "Kredit " + created.id + " untuk " + v.nama + " tersimpan." : "Kredit sudah tersimpan."
-  };
+  return { data, message: "Kredit " + id + " untuk " + v.nama + " tersimpan." };
 }
 
 async function kasirBayarBanyak(p) {
@@ -1172,53 +1182,53 @@ async function kasirBayarBanyak(p) {
     }
     return { id, nominal };
   });
-  const added = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return null;
-    const cs = await tx.get(collection(d, "credits"));
-    const ps = await tx.get(collection(d, "payments"));
-    const creditMap = {};
-    cs.docs.forEach((x) => { creditMap[x.id] = normalizeCredit(x.id, x.data()); });
-    const paid = {};
-    let maxRow = 0;
-    ps.docs.forEach((x) => {
-      const pay = normalizePayment(x.data());
-      paid[pay.id] = (paid[pay.id] || 0) + pay.amount;
-      if (pay.row > maxRow) maxRow = pay.row;
-    });
-    const running = {};
-    clean.forEach((it) => {
-      const credit = creditMap[it.id];
-      if (!credit) throw Error("ID kredit " + it.id + " tidak ditemukan.");
-      if (credit.archived) throw Error("Kredit " + it.id + " sudah diarsipkan.");
-      const limit = credit.tenor * credit.installment;
-      const total = (running[it.id] || 0) + it.nominal;
-      if ((paid[it.id] || 0) + total > limit) {
-        throw Error("Total pembayaran " + it.id + " melebihi seluruh cicilan (" + fmtRp(limit) + ").");
-      }
-      running[it.id] = total;
-    });
-    const now = new Date().toISOString();
-    clean.forEach((it, i) => {
-      const credit = creditMap[it.id];
-      tx.set(doc(collection(d, "payments")), {
-        row: maxRow + 1 + i,
-        date: p.tanggal,
-        id: it.id,
-        name: credit.name,
-        item: credit.item,
-        amount: it.nominal,
-        version: 1,
-        createdAt: now
-      });
-    });
-    markOp(tx, p.requestId, "kasirBayarBanyak");
-    return { count: clean.length };
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Pembayaran sudah tersimpan." };
+  }
+  const [cs, ps] = await Promise.all([
+    getDocs(collection(d, "credits")),
+    getDocs(collection(d, "payments"))
+  ]);
+  const creditMap = {};
+  cs.docs.forEach((x) => { creditMap[x.id] = normalizeCredit(x.id, x.data()); });
+  const paid = {};
+  let maxRow = 0;
+  ps.docs.forEach((x) => {
+    const pay = normalizePayment(x.data());
+    paid[pay.id] = (paid[pay.id] || 0) + pay.amount;
+    if (pay.row > maxRow) maxRow = pay.row;
   });
+  const running = {};
+  clean.forEach((it) => {
+    const credit = creditMap[it.id];
+    if (!credit) throw Error("ID kredit " + it.id + " tidak ditemukan.");
+    if (credit.archived) throw Error("Kredit " + it.id + " sudah diarsipkan.");
+    const limit = credit.tenor * credit.installment;
+    const total = (running[it.id] || 0) + it.nominal;
+    if ((paid[it.id] || 0) + total > limit) {
+      throw Error("Total pembayaran " + it.id + " melebihi seluruh cicilan (" + fmtRp(limit) + ").");
+    }
+    running[it.id] = total;
+  });
+  const now = new Date().toISOString();
+  const ops = clean.map((it, i) => (batch) => {
+    const credit = creditMap[it.id];
+    batch.set(doc(collection(d, "payments")), {
+      row: maxRow + 1 + i,
+      date: p.tanggal,
+      id: it.id,
+      name: credit.name,
+      item: credit.item,
+      amount: it.nominal,
+      version: 1,
+      createdAt: now
+    });
+  });
+  ops.push((batch) => setOp(batch, p.requestId, "kasirBayarBanyak"));
+  await commitOps(ops);
   const data = await fetchAll();
-  return {
-    data,
-    message: added ? added.count + " pembayaran tersimpan." : "Pembayaran sudah tersimpan."
-  };
+  return { data, message: clean.length + " pembayaran tersimpan." };
 }
 
 async function kasirBayar(p) {
@@ -1236,121 +1246,121 @@ async function kasirHapusBayar(p) {
   const d = requireDb();
   const row = Number(p && p.row);
   if (!Number.isSafeInteger(row)) throw Error("Data pembayaran tidak valid.");
-  const info = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return { dup: true };
-    const ps = await tx.get(collection(d, "payments"));
-    const target = ps.docs.find((x) => Number(x.data().row) === row);
-    if (!target) throw Error("Pembayaran tidak ditemukan. Muat ulang data.");
-    const pay = normalizePayment(target.data());
-    tx.set(doc(collection(d, "deleted_payments")), {
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Pembayaran sudah dihapus." };
+  }
+  const ps = await getDocs(collection(d, "payments"));
+  const target = ps.docs.find((x) => Number(x.data().row) === row);
+  if (!target) throw Error("Pembayaran tidak ditemukan. Muat ulang data.");
+  const pay = normalizePayment(target.data());
+  await commitOps([
+    (batch) => batch.set(doc(collection(d, "deleted_payments")), {
       ...pay,
       deletedAt: new Date().toISOString(),
       source: "kasirHapusBayar"
-    });
-    tx.delete(target.ref);
-    markOp(tx, p.requestId, "kasirHapusBayar");
-    return { pay };
-  });
+    }),
+    (batch) => batch.delete(target.ref),
+    (batch) => setOp(batch, p.requestId, "kasirHapusBayar")
+  ]);
   const data = await fetchAll();
-  return {
-    data,
-    message: info.dup ? "Pembayaran sudah dihapus." : "Pembayaran " + info.pay.name + " (" + fmtRp(info.pay.amount) + ") dihapus."
-  };
+  return { data, message: "Pembayaran " + pay.name + " (" + fmtRp(pay.amount) + ") dihapus." };
 }
 
 async function kasirArsipKredit(p) {
   const d = requireDb();
   const id = String((p && p.id) || "").trim();
-  const found = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return null;
-    const ref = doc(d, "credits", id);
-    const snap = await tx.get(ref);
-    if (!snap.exists()) throw Error("Data kredit tidak ditemukan. Muat ulang data.");
-    const raw = snap.data();
-    if (raw.archived) return null;
-    tx.set(ref, { archived: true, archivedAt: new Date().toISOString() }, { merge: true });
-    markOp(tx, p.requestId, "kasirArsipKredit");
-    return { name: raw.name || "" };
-  });
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Pelanggan sudah diarsipkan." };
+  }
+  const ref = doc(d, "credits", id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw Error("Data kredit tidak ditemukan. Muat ulang data.");
+  const raw = snap.data();
+  if (raw.archived) {
+    const data = await fetchAll();
+    return { data, message: "Pelanggan sudah diarsipkan." };
+  }
+  await commitOps([
+    (batch) => batch.set(ref, { archived: true, archivedAt: new Date().toISOString() }, { merge: true }),
+    (batch) => setOp(batch, p.requestId, "kasirArsipKredit")
+  ]);
   const data = await fetchAll();
-  return {
-    data,
-    message: found ? "Pelanggan " + found.name + " diarsipkan." : "Pelanggan sudah diarsipkan."
-  };
+  return { data, message: "Pelanggan " + (raw.name || "") + " diarsipkan." };
 }
 
 async function kasirPulihkanKredit(p) {
   const d = requireDb();
   const id = String((p && p.id) || "").trim();
-  const found = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return null;
-    const ref = doc(d, "credits", id);
-    const snap = await tx.get(ref);
-    if (!snap.exists()) throw Error("Data kredit tidak ditemukan. Muat ulang data.");
-    const raw = snap.data();
-    if (!raw.archived) return null;
-    tx.set(ref, { archived: false, archivedAt: null }, { merge: true });
-    markOp(tx, p.requestId, "kasirPulihkanKredit");
-    return { name: raw.name || "" };
-  });
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Pelanggan sudah aktif." };
+  }
+  const ref = doc(d, "credits", id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw Error("Data kredit tidak ditemukan. Muat ulang data.");
+  const raw = snap.data();
+  if (!raw.archived) {
+    const data = await fetchAll();
+    return { data, message: "Pelanggan sudah aktif." };
+  }
+  await commitOps([
+    (batch) => batch.set(ref, { archived: false, archivedAt: null }, { merge: true }),
+    (batch) => setOp(batch, p.requestId, "kasirPulihkanKredit")
+  ]);
   const data = await fetchAll();
-  return {
-    data,
-    message: found ? "Pelanggan " + found.name + " dipulihkan." : "Pelanggan sudah aktif."
-  };
+  return { data, message: "Pelanggan " + (raw.name || "") + " dipulihkan." };
 }
 
 async function kasirHapusArsipPermanen(p) {
   const d = requireDb();
   const id = String((p && p.id) || "").trim();
-  const found = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return null;
-    const ref = doc(d, "credits", id);
-    const snap = await tx.get(ref);
-    if (!snap.exists()) throw Error("Data arsip tidak ditemukan. Muat ulang data.");
-    const raw = snap.data();
-    if (!raw.archived) throw Error("Hanya pelanggan yang diarsipkan yang dapat dihapus permanen.");
-    const ps = await tx.get(collection(d, "payments"));
-    const toDelete = ps.docs.filter((x) => x.data().id === id);
-    toDelete.forEach((x) => tx.delete(x.ref));
-    tx.delete(ref);
-    markOp(tx, p.requestId, "kasirHapusArsipPermanen");
-    return { name: raw.name || "" };
-  });
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Pelanggan sudah dihapus." };
+  }
+  const ref = doc(d, "credits", id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw Error("Data arsip tidak ditemukan. Muat ulang data.");
+  const raw = snap.data();
+  if (!raw.archived) throw Error("Hanya pelanggan yang diarsipkan yang dapat dihapus permanen.");
+  const ps = await getDocs(collection(d, "payments"));
+  const toDelete = ps.docs.filter((x) => x.data().id === id);
+  const ops = toDelete.map((x) => (batch) => batch.delete(x.ref));
+  ops.push((batch) => batch.delete(ref));
+  ops.push((batch) => setOp(batch, p.requestId, "kasirHapusArsipPermanen"));
+  await commitOps(ops);
   const data = await fetchAll();
-  return {
-    data,
-    message: found ? "Pelanggan " + found.name + " dihapus permanen." : "Pelanggan sudah dihapus."
-  };
+  return { data, message: "Pelanggan " + (raw.name || "") + " dihapus permanen." };
 }
 
 async function kasirHapusArsipBanyak(p) {
   const d = requireDb();
   const ids = Array.isArray(p && p.ids) ? p.ids.map((x) => String(x || "").trim()).filter(Boolean) : [];
   if (!ids.length) throw Error("Pilih minimal satu pelanggan arsip.");
-  const info = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, p.requestId)) return null;
-    const snaps = [];
-    for (const id of ids) {
-      const s = await tx.get(doc(d, "credits", id));
-      if (!s.exists()) throw Error("Data arsip tidak ditemukan (" + id + "). Muat ulang data.");
-      if (!s.data().archived) throw Error("Pelanggan " + id + " belum diarsipkan.");
-      snaps.push({ id, ref: s.ref });
-    }
-    const ps = await tx.get(collection(d, "payments"));
-    const idSet = new Set(ids);
-    ps.docs.forEach((x) => {
-      if (idSet.has(x.data().id)) tx.delete(x.ref);
-    });
-    snaps.forEach((s) => tx.delete(s.ref));
-    markOp(tx, p.requestId, "kasirHapusArsipBanyak");
-    return { count: ids.length };
+  if (await checkOp(p.requestId)) {
+    const data = await fetchAll();
+    return { data, message: "Pelanggan sudah dihapus." };
+  }
+  const idSet = new Set(ids);
+  const creditRefs = [];
+  for (const id of ids) {
+    const s = await getDoc(doc(d, "credits", id));
+    if (!s.exists()) throw Error("Data arsip tidak ditemukan (" + id + "). Muat ulang data.");
+    if (!s.data().archived) throw Error("Pelanggan " + id + " belum diarsipkan.");
+    creditRefs.push(s.ref);
+  }
+  const ps = await getDocs(collection(d, "payments"));
+  const ops = [];
+  ps.docs.forEach((x) => {
+    if (idSet.has(x.data().id)) ops.push((batch) => batch.delete(x.ref));
   });
+  creditRefs.forEach((ref) => ops.push((batch) => batch.delete(ref)));
+  ops.push((batch) => setOp(batch, p.requestId, "kasirHapusArsipBanyak"));
+  await commitOps(ops);
   const data = await fetchAll();
-  return {
-    data,
-    message: info ? info.count + " pelanggan dihapus permanen." : "Pelanggan sudah dihapus."
-  };
+  return { data, message: ids.length + " pelanggan dihapus permanen." };
 }
 
 function buildPlanFromSnapshots(input, cs, ps, ds, maxRow) {
@@ -1397,58 +1407,62 @@ async function kasirMulaiImpor(payload) {
     credits: Array.isArray(payload && payload.credits) ? payload.credits : [],
     payments: Array.isArray(payload && payload.payments) ? payload.payments : []
   };
-  const job = await runTransaction(d, async (tx) => {
-    if (await checkOp(tx, payload.requestId)) return { dup: true, processed: 0, total: 0 };
-    const cs = await tx.get(collection(d, "credits"));
-    const ps = await tx.get(collection(d, "payments"));
-    const ds = await tx.get(collection(d, "deleted_payments"));
-    let maxRow = 0;
-    ps.docs.forEach((x) => { maxRow = Math.max(maxRow, Number(x.data().row) || 0); });
-    const { plan, credits } = buildPlanFromSnapshots(input, cs, ps, ds, maxRow);
-    if (plan.errors > 0) throw Error("Data impor masih memiliki kesalahan. Periksa ulang sebelum menyimpan.");
-    const byId = {};
-    credits.forEach((c) => { byId[c.id] = c; });
-    plan.credits.forEach((c) => { byId[c.id] = c; });
-    const now = new Date().toISOString();
-    plan.credits.forEach((c) => {
-      tx.set(doc(d, "credits", c.id), {
-        id: c.id,
-        name: c.name,
-        item: c.item,
-        buy: c.buy,
-        dp: c.dp,
-        tenor: c.tenor,
-        start: c.start,
-        installment: c.installment,
-        archived: false,
-        createdAt: now
-      });
-    });
-    plan.payments.forEach((pay, i) => {
-      const c = byId[pay.id] || {};
-      tx.set(doc(collection(d, "payments")), {
-        row: maxRow + 1 + i,
-        date: pay.date,
-        id: pay.id,
-        name: c.name || "",
-        item: c.item || "",
-        amount: pay.amount,
-        version: 1,
-        createdAt: now
-      });
-    });
-    markOp(tx, payload.requestId, "kasirMulaiImpor");
-    const total = plan.credits.length + plan.payments.length;
-    return { done: true, processed: total, total, addedCredits: plan.credits.length, addedPayments: plan.payments.length, skipped: plan.skipped };
+  if (await checkOp(payload && payload.requestId)) {
+    const data = await fetchAll();
+    return { id: payload.requestId, processed: 0, total: 0, done: true, data, message: "Impor sudah tersimpan." };
+  }
+  const [cs, ps, ds] = await Promise.all([
+    getDocs(collection(d, "credits")),
+    getDocs(collection(d, "payments")),
+    getDocs(collection(d, "deleted_payments"))
+  ]);
+  let maxRow = 0;
+  ps.docs.forEach((x) => { maxRow = Math.max(maxRow, Number(x.data().row) || 0); });
+  const { plan, credits } = buildPlanFromSnapshots(input, cs, ps, ds, maxRow);
+  if (plan.errors > 0) throw Error("Data impor masih memiliki kesalahan. Periksa ulang sebelum menyimpan.");
+  const byId = {};
+  credits.forEach((c) => { byId[c.id] = c; });
+  plan.credits.forEach((c) => { byId[c.id] = c; });
+  const now = new Date().toISOString();
+  const ops = [];
+  plan.credits.forEach((c) => {
+    ops.push((batch) => batch.set(doc(d, "credits", c.id), {
+      id: c.id,
+      name: c.name,
+      item: c.item,
+      buy: c.buy,
+      dp: c.dp,
+      tenor: c.tenor,
+      start: c.start,
+      installment: c.installment,
+      archived: false,
+      createdAt: now
+    }));
   });
+  plan.payments.forEach((pay, i) => {
+    const c = byId[pay.id] || {};
+    ops.push((batch) => batch.set(doc(collection(d, "payments")), {
+      row: maxRow + 1 + i,
+      date: pay.date,
+      id: pay.id,
+      name: c.name || "",
+      item: c.item || "",
+      amount: pay.amount,
+      version: 1,
+      createdAt: now
+    }));
+  });
+  ops.push((batch) => setOp(batch, payload.requestId, "kasirMulaiImpor"));
+  await commitOps(ops);
   const data = await fetchAll();
+  const total = plan.credits.length + plan.payments.length;
   return {
-    id: payload.requestId || "import",
-    processed: job.processed || 0,
-    total: job.total || 0,
+    id: (payload && payload.requestId) || "import",
+    processed: total,
+    total,
     done: true,
     data,
-    message: job.dup ? "Impor sudah tersimpan." : "Impor selesai. " + (job.processed || 0) + " baris tersimpan."
+    message: "Impor selesai. " + total + " baris tersimpan."
   };
 }
 
@@ -1472,7 +1486,6 @@ window.KreditKuRPC = {
   kasirLanjutImpor,
   kasirHentikanImpor
 };
-
 window.__kkResolve && window.__kkResolve();
 </script>
 <script> 
