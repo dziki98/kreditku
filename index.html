@@ -922,7 +922,31 @@ html[data-theme="dark"] body::before{
 }
 
 .rownum{width:44px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+body.auth-locked> :not(#authGate){display:none!important}
+#authGate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 14% 10%,#dff5eb 0,transparent 32%),linear-gradient(145deg,#f5f8f7,#eaf2ef)}
+#authGate[hidden]{display:none}
+.auth-card{width:min(100%,430px);padding:34px;background:#fff;border:1px solid #e2e9e9;border-radius:24px;box-shadow:0 24px 80px #16352f1a}
+.auth-brand{display:flex;align-items:center;gap:13px;margin-bottom:27px}.auth-brand img{width:58px;height:58px;object-fit:cover;border-radius:16px}.auth-brand strong{display:block;font-size:23px;letter-spacing:-.7px}.auth-brand small{display:block;color:#768780;font-size:11px}
+.auth-card h1{font-size:25px;margin:0 0 6px}.auth-card>p{margin:0 0 23px;color:#768780;font-size:13px}
+.auth-field{margin:15px 0}.auth-field label{display:block;font-size:12px;font-weight:700;margin-bottom:7px}.auth-field input{width:100%;height:48px;padding:0 14px;border:1px solid #dce5e4;border-radius:11px;background:#fff;color:#18352e}.auth-field input:focus{outline:3px solid #167a6026;border-color:#167a60}
+.auth-button-stage{height:62px;position:relative;margin-top:22px}.auth-submit{position:absolute;left:0;top:0;min-width:132px;min-height:48px;transition:transform .16s ease,background .18s ease,box-shadow .18s ease,filter .18s ease;background:#9ba8a2;color:#fff;box-shadow:none}.auth-submit:not(.auth-ready){cursor:default}.auth-submit.auth-ready{background:#087e78;box-shadow:0 0 0 4px #087e781f,0 8px 22px #087e7840;filter:saturate(1.1)}.auth-submit.auth-ready:hover{background:#066a65;box-shadow:0 0 0 5px #087e7828,0 10px 27px #087e7852}
+.auth-status{min-height:20px;margin-top:5px!important;color:#b84049!important;font-size:12px!important}.auth-foot{margin-top:13px;text-align:center;color:#8a9690;font-size:11px}
+@media(prefers-reduced-motion:reduce){.auth-submit{transition:none!important}}
 </style></head><body>
+<section id="authGate" aria-label="Masuk ke KreditKu">
+  <div class="auth-card">
+    <div class="auth-brand"><img src="favicon-192x192.png" alt=""><div><strong>KreditKu</strong><small>Kelola kredit, raih masa depan</small></div></div>
+    <h1>Masuk dulu, bos</h1>
+    <p>Aplikasi ini hanya untuk pengguna yang diizinkan.</p>
+    <form id="authForm" novalidate>
+      <div class="auth-field"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" inputmode="email" placeholder="nama@email.com" required></div>
+      <div class="auth-field"><label for="authPassword">Sandi</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Masukkan sandi" required></div>
+      <div class="auth-button-stage" id="authButtonStage"><button class="btn auth-submit" id="authSubmit" type="submit">Masuk</button></div>
+      <p class="auth-status" id="authStatus" aria-live="polite"></p>
+    </form>
+    <div class="auth-foot">Login aman dengan Firebase Authentication</div>
+  </div>
+</section>
 <div id="loading" class="loading"><div class="spinner"></div><strong>Menyiapkan ruang kerja…</strong><span class="small">Memuat data kredit dan pembayaran Anda</span></div>
 <div class="preview-banner" id="previewBanner">Pratinjau dari file unggahan • hanya baca • belum terhubung ke Google Sheets</div>
 <div class="mobile-menu-backdrop" id="mobileMenuBackdrop" aria-hidden="true"></div>
@@ -933,7 +957,7 @@ html[data-theme="dark"] body::before{
 <span></span><span></span><span></span>
 </button>
 <div class="mobilebrand">Kredit<span style="color:var(--teal)">Ku</span></div>
-</div><div class="topright"><span id="connection" class="status">Menghubungkan…</span><span class="small" id="todayLabel"></span><button class="iconbtn theme-toggle" id="themeToggle" type="button" aria-label="Ganti ke tema gelap" aria-pressed="false"><span class="theme-label">Dark</span></button><button class="iconbtn" id="refresh" title="Muat ulang data" aria-label="Muat ulang data"><i data-icon="refresh"></i></button><div class="owner" title="Ruang kerja pemilik">K</div></div></header>
+</div><div class="topright"><span id="connection" class="status">Menghubungkan…</span><span class="small" id="todayLabel"></span><button class="iconbtn theme-toggle" id="themeToggle" type="button" aria-label="Ganti ke tema gelap" aria-pressed="false"><span class="theme-label">Dark</span></button><button class="iconbtn" id="refresh" title="Muat ulang data" aria-label="Muat ulang data"><i data-icon="refresh"></i></button><button class="iconbtn" id="logoutBtn" type="button">Keluar</button><div class="owner" title="Ruang kerja pemilik">K</div></div></header>
 <div class="heading"><div><div class="eyebrow" id="pageEyebrow">KELOLA USAHA ANDA</div><h1 id="pageTitle">Ringkasan usaha.</h1><p class="subtitle" id="pageSubtitle">Pantau setoran, keuntungan, dan tunggakan dengan mudah.</p></div></div><div class="period" id="periodControls" aria-label="Periode laporan" style="display:none"><i id="periodCalendar" data-icon="calendar"></i><select id="month" aria-label="Bulan laporan"></select><input id="year" type="number" min="1900" max="9998" aria-label="Tahun laporan"></div>
 <div id="warnings" hidden class="warnbox"></div>
 <section id="dashboard" class="screen active"><div class="metrics" id="dashboardMetrics"></div><div class="grid2"><div class="panel"><div class="panel-head"><div><h2>Perjalanan keuntungan</h2><p class="small">Keuntungan terjadwal per bulan</p></div><span class="pill" id="chartYear"></span></div><div class="chartinfo"><strong id="chartTotal">—</strong><span class="small">dalam setahun</span></div><div class="chart" id="chart"></div></div><div class="panel quickpanel"><div class="panel-head"><h2>Mulai dari sini</h2><span class="small">AKSES CEPAT</span></div><button class="quickcard" data-go="payment"><div class="quickicon"><i data-icon="wallet"></i></div><div><b>Terima pembayaran</b><span class="small">Catat setoran pelanggan</span></div><span class="arrow">↗</span></button><button class="quickcard" data-go="credit"><div class="quickicon"><i data-icon="plus"></i></div><div><b>Tambah kredit baru</b><span class="small">Tanggal cicilan otomatis</span></div><span class="arrow">↗</span></button><div class="collection"><div style="display:flex;justify-content:space-between"><span class="small">Setoran masuk / jadwal bulan ini</span><b id="collectionPct">—</b></div><div class="progress"><div id="collectionBar"></div></div><div class="small" id="collectionNote"></div></div></div></div><div class="panel"><div class="panel-head"><div><h2>Daftar kredit pelanggan</h2><p class="small">Status tagihan sampai akhir bulan pilihan</p></div><div class="panel-head-actions"><span id="creditCount" class="badgecount"></span><div id="dashboardPeriodSlot"></div></div></div><div class="toolbar"><div class="search"><i data-icon="search"></i><input id="creditSearch" placeholder="Cari nama, barang, atau ID…" aria-label="Cari kredit"></div><select id="creditStatus" aria-label="Saring status" style="padding:9px;border:1px solid var(--line);border-radius:9px;background:white"><option value="">Semua status</option><option>Lunas</option><option>Belum bayar</option><option>Bayar sebagian</option><option>Belum mulai</option></select></div><div class="tablewrap"><table><thead><tr><th>No.</th><th>Pelanggan</th><th>Barang</th><th>Setoran / bulan</th><th>Tunggakan</th><th>Status</th><th></th></tr></thead><tbody id="creditRows"></tbody></table></div></div><p class="footerline">Status mengikuti tagihan bulan pilihan. Lunas berarti tagihan sampai periode ini terpenuhi; seluruh kredit lunas jika sisa cicilan Rp0. Pembayaran dialokasikan ke cicilan tertua lebih dahulu. Keuntungan tetap mengikuti jadwal cicilan.</p></section>
@@ -977,6 +1001,9 @@ window.__kkReady = new Promise(function(resolve,reject){
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import {
   getFirestore, collection, doc, getDoc, getDocs, writeBatch, setDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -992,9 +1019,11 @@ const firebaseConfig = {
 };
 
 let db = null;
+let auth = null;
 try {
   const app = initializeApp(firebaseConfig);
   db = getFirestore(app);
+  auth = getAuth(app);
 } catch (err) {
   console.error("Firebase init gagal:", err);
 }
@@ -1498,6 +1527,113 @@ async function kasirStatusImpor() { return null; }
 async function kasirLanjutImpor() { return null; }
 async function kasirHentikanImpor() { return null; }
 
+const allowedEmail = "dzikifathu86@gmail.com";
+let authorized = false;
+window.__kkIsAuthorized = () => authorized;
+window.__kkAuthReady = new Promise((resolve) => {
+  if (!auth) {
+    const status = document.getElementById("authStatus");
+    if (status) status.textContent = "Firebase tidak dapat dimuat. Periksa koneksi lalu muat ulang.";
+    resolve(false);
+    return;
+  }
+  onAuthStateChanged(auth, async (user) => {
+    authorized = Boolean(user && String(user.email || "").toLowerCase() === allowedEmail);
+    if (user && !authorized) {
+      try { await signOut(auth); } catch (err) { console.error("Logout akun tidak diizinkan gagal:", err); }
+    }
+    document.body.classList.toggle("auth-locked", !authorized);
+    const gate = document.getElementById("authGate");
+    const form = document.getElementById("authForm");
+    const status = document.getElementById("authStatus");
+    if (gate) gate.hidden = authorized;
+    if (form) form.hidden = authorized;
+    if (status && authorized) status.textContent = "";
+    if (authorized) window.dispatchEvent(new Event("kk:authorized"));
+    resolve(authorized);
+  }, (err) => {
+    console.error("Firebase Auth gagal:", err);
+    const status = document.getElementById("authStatus");
+    if (status) status.textContent = "Tidak dapat memeriksa sesi login. Muat ulang halaman.";
+    resolve(false);
+  });
+});
+
+function setupLogin() {
+  const form = document.getElementById("authForm");
+  const email = document.getElementById("authEmail");
+  const password = document.getElementById("authPassword");
+  const button = document.getElementById("authSubmit");
+  const stage = document.getElementById("authButtonStage");
+  const status = document.getElementById("authStatus");
+  if (!form || !email || !password || !button || !stage) return;
+
+  const ready = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) && password.value.length > 0;
+  const paint = () => {
+    const canLogin = ready();
+    button.classList.toggle("auth-ready", canLogin);
+    button.setAttribute("aria-label", canLogin ? "Masuk ke KreditKu" : "Lengkapi email dan sandi untuk masuk");
+    if (canLogin) button.style.transform = "";
+  };
+  const move = () => {
+    if (ready() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const maxX = Math.max(0, stage.clientWidth - button.offsetWidth);
+    const maxY = Math.max(0, stage.clientHeight - button.offsetHeight);
+    button.style.transform = "translate(" + Math.round(Math.random() * maxX) + "px," + Math.round(Math.random() * maxY) + "px)";
+  };
+  email.addEventListener("input", paint);
+  password.addEventListener("input", paint);
+  button.addEventListener("pointerenter", move);
+  paint();
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!ready()) {
+      move();
+      status.textContent = "Isi email dan sandi dulu, bos.";
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "Memeriksa…";
+    status.textContent = "";
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      const credential = await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+      if (String(credential.user.email || "").toLowerCase() !== allowedEmail) {
+        await signOut(auth);
+        throw Error("Email ini tidak diizinkan masuk ke KreditKu.");
+      }
+      password.value = "";
+    } catch (err) {
+      console.error("Login gagal:", err);
+      status.textContent = err.code === "auth/operation-not-allowed"
+        ? "Login email/sandi belum diaktifkan di Firebase Authentication."
+        : err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found"
+          ? "Email atau sandi salah."
+          : err.message || "Login gagal. Coba lagi.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Masuk";
+      paint();
+    }
+  });
+}
+setupLogin();
+window.KreditKuAuth = {
+  async logout() {
+    if (auth) await signOut(auth);
+  }
+};
+document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+  try {
+    if (auth) await signOut(auth);
+  } catch (err) {
+    console.error("Logout gagal:", err);
+    const status = document.getElementById("authStatus");
+    if (status) status.textContent = "Gagal keluar. Coba lagi.";
+  }
+});
+
 window.KreditKuRPC = {
   kasirMuat,
   kasirKredit,
@@ -1604,7 +1740,7 @@ let DATA=null,REPORT=null,detailId='',pendingDelete=null,busy=false,page='dashbo
 const PREVIEW=false;
 function icons(){document.querySelectorAll('[data-icon]').forEach(e=>{e.outerHTML='<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="'+(ICONS[e.dataset.icon]||ICONS.grid)+'"/></svg>';});}
 function toast(msg,error=false){$('toast').textContent=msg;$('toast').className='toast'+(error?' error':'');$('toast').style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').style.display='none',7000);}
-function rpc(fn,p){if(PREVIEW)return Promise.reject(Error('Pratinjau hanya baca.'));return window.__kkReady.then(function(){var adapter=window.KreditKuRPC;if(!adapter||typeof adapter[fn]!=='function')throw Error('Fungsi server tidak dikenal: '+fn);return adapter[fn](p);});}
+function rpc(fn,p){if(PREVIEW)return Promise.reject(Error('Pratinjau hanya baca.'));return Promise.all([window.__kkReady,window.__kkAuthReady]).then(function(){if(!window.__kkIsAuthorized||!window.__kkIsAuthorized())throw Error('Silakan masuk terlebih dahulu.');var adapter=window.KreditKuRPC;if(!adapter||typeof adapter[fn]!=='function')throw Error('Fungsi server tidak dikenal: '+fn);return adapter[fn](p);});}
 function showPage(p){
   page=p;
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===p));
@@ -1985,5 +2121,6 @@ function simBind(){['simPrice','simPercent','simTenor'].forEach(id=>$(id).addEve
 
 importBind();
 simBind();
-load(true);
+window.addEventListener('kk:authorized',()=>load(true));
+if(window.__kkIsAuthorized&&window.__kkIsAuthorized())load(true);
 </script></body></html>
