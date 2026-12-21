@@ -923,28 +923,36 @@ html[data-theme="dark"] body::before{
 
 .rownum{width:44px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
 body.auth-locked> :not(#authGate){display:none!important}
-#authGate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 14% 10%,#dff5eb 0,transparent 32%),linear-gradient(145deg,#f5f8f7,#eaf2ef)}
+#authGate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 12% 12%,color-mix(in srgb,var(--mint) 90%,transparent),transparent 34%),radial-gradient(ellipse at 92% 86%,#dcece5b0,transparent 34%),linear-gradient(145deg,#f8faf9,var(--bg));overflow:hidden}
+#authGate:before,#authGate:after{content:"";position:absolute;border:1px solid #167a6017;border-radius:50%;pointer-events:none}
+#authGate:before{width:520px;height:520px;left:-260px;bottom:-290px;box-shadow:0 0 0 36px #167a6008,0 0 0 72px #167a6005}
+#authGate:after{width:440px;height:440px;right:-220px;top:-240px;box-shadow:0 0 0 36px #167a6008,0 0 0 72px #167a6005}
 #authGate[hidden]{display:none}
-.auth-card{width:min(100%,430px);padding:34px;background:#fff;border:1px solid #e2e9e9;border-radius:24px;box-shadow:0 24px 80px #16352f1a}
-.auth-brand{display:flex;align-items:center;gap:13px;margin-bottom:27px}.auth-brand img{width:58px;height:58px;object-fit:cover;border-radius:16px}.auth-brand strong{display:block;font-size:23px;letter-spacing:-.7px}.auth-brand small{display:block;color:#768780;font-size:11px}
-.auth-card h1{font-size:25px;margin:0 0 6px}.auth-card>p{margin:0 0 23px;color:#768780;font-size:13px}
-.auth-field{margin:15px 0}.auth-field label{display:block;font-size:12px;font-weight:700;margin-bottom:7px}.auth-field input{width:100%;height:48px;padding:0 14px;border:1px solid #dce5e4;border-radius:11px;background:#fff;color:#18352e}.auth-field input:focus{outline:3px solid #167a6026;border-color:#167a60}
-.auth-button-stage{height:62px;position:relative;margin-top:22px}.auth-submit{position:absolute;left:0;top:0;min-width:132px;min-height:48px;transition:transform .16s ease,background .18s ease,box-shadow .18s ease,filter .18s ease;background:#9ba8a2;color:#fff;box-shadow:none}.auth-submit:not(.auth-ready){cursor:default}.auth-submit.auth-ready{background:#087e78;box-shadow:0 0 0 4px #087e781f,0 8px 22px #087e7840;filter:saturate(1.1)}.auth-submit.auth-ready:hover{background:#066a65;box-shadow:0 0 0 5px #087e7828,0 10px 27px #087e7852}
-.auth-status{min-height:20px;margin-top:5px!important;color:#b84049!important;font-size:12px!important}.auth-foot{margin-top:13px;text-align:center;color:#8a9690;font-size:11px}
+.auth-card{position:relative;z-index:1;width:min(100%,440px);padding:36px 38px 29px;background:#fff;border:1px solid var(--line);border-radius:25px;box-shadow:0 26px 90px #18352e1b,0 3px 12px #18352e08;animation:auth-arrive .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes auth-arrive{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.auth-brand{display:flex;align-items:center;gap:14px;margin-bottom:30px}.auth-brand img{width:64px;height:64px;object-fit:cover;border-radius:18px;box-shadow:0 7px 17px #18352e20}.auth-brand strong{display:block;font-size:25px;letter-spacing:-1px;color:var(--ink)}.auth-brand strong span{color:var(--teal)}.auth-brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:.15px}
+.auth-private{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:30px;background:var(--mint);color:var(--teal);font-size:10px;font-weight:750;letter-spacing:.45px;text-transform:uppercase;margin-bottom:13px}.auth-private svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.auth-card h1{font-size:27px;letter-spacing:-.8px;margin:0 0 5px;color:var(--ink)}.auth-card>p{margin:0 0 25px;color:var(--muted);font-size:13px}
+.auth-field{margin:17px 0}.auth-field label{display:block;font-size:12px;font-weight:700;margin-bottom:8px;color:var(--ink)}.auth-input-wrap{position:relative}.auth-input-wrap>svg{position:absolute;left:14px;top:15px;width:18px;height:18px;fill:none;stroke:#829189;stroke-width:1.8;pointer-events:none}.auth-field input{width:100%;height:49px;padding:0 44px;border:1px solid var(--line);border-radius:12px;background:#fbfcfb;color:var(--ink);transition:border-color .16s,box-shadow .16s,background .16s}.auth-field input::placeholder{color:#a1aca6}.auth-field input:focus{outline:0;border-color:var(--teal);background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 12%,transparent)}
+.auth-password-toggle{position:absolute;right:7px;top:7px;width:35px;height:35px;border:0;border-radius:9px;background:transparent;color:var(--muted);display:grid;place-items:center}.auth-password-toggle:hover{background:var(--mint);color:var(--teal)}.auth-password-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+.auth-button-stage{height:65px;position:relative;margin-top:19px;border-radius:13px;background:linear-gradient(90deg,#f5f7f6,#fafbfa);border:1px dashed #e2e9e6;padding:8px}.auth-submit{position:absolute;left:8px;top:8px;min-width:132px;min-height:46px;border-radius:10px;transition:transform .16s ease,background .18s ease,box-shadow .18s ease,filter .18s ease;background:#a6b1ab;color:#fff;box-shadow:none}.auth-submit:not(.auth-ready){cursor:default}.auth-submit.auth-ready{background:var(--teal);box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 12%,transparent),0 8px 22px color-mix(in srgb,var(--teal) 28%,transparent);filter:saturate(1.08)}.auth-submit.auth-ready:hover{background:var(--navy);box-shadow:0 0 0 5px color-mix(in srgb,var(--teal) 15%,transparent),0 10px 27px color-mix(in srgb,var(--teal) 34%,transparent)}
+.auth-hint{position:absolute;right:12px;top:22px;font-size:10px;color:var(--muted);pointer-events:none}.auth-status{min-height:20px;margin-top:8px!important;color:var(--red)!important;font-size:12px!important}.auth-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:15px;padding-top:17px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:10px}.auth-foot svg{width:14px;height:14px;fill:none;stroke:var(--teal);stroke-width:1.8}
+@media(max-width:480px){#authGate{padding:16px}.auth-card{padding:28px 23px 23px;border-radius:21px}.auth-brand{margin-bottom:25px}.auth-brand img{width:57px;height:57px}.auth-card h1{font-size:24px}.auth-hint{display:none}}
 @media(prefers-reduced-motion:reduce){.auth-submit{transition:none!important}}
 </style></head><body>
 <section id="authGate" aria-label="Masuk ke KreditKu">
   <div class="auth-card">
-    <div class="auth-brand"><img src="favicon-192x192.png" alt=""><div><strong>KreditKu</strong><small>Kelola kredit, raih masa depan</small></div></div>
-    <h1>Masuk dulu, bos</h1>
-    <p>Aplikasi ini hanya untuk pengguna yang diizinkan.</p>
+    <div class="auth-brand"><img src="login-mark.png" alt=""><div><strong>Kredit<span>Ku</span></strong><small>Kelola kredit, raih masa depan</small></div></div>
+    <div class="auth-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Akses pribadi</div>
+    <h1>Selamat datang kembali</h1>
+    <p>Masuk untuk melanjutkan ke ruang usaha Anda.</p>
     <form id="authForm" novalidate>
-      <div class="auth-field"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" inputmode="email" placeholder="nama@email.com" required></div>
-      <div class="auth-field"><label for="authPassword">Sandi</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Masukkan sandi" required></div>
-      <div class="auth-button-stage" id="authButtonStage"><button class="btn auth-submit" id="authSubmit" type="submit">Masuk</button></div>
+      <div class="auth-field"><label for="authEmail">Email</label><div class="auth-input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m4 7 8 6 8-6"></path></svg><input id="authEmail" type="email" autocomplete="username" inputmode="email" placeholder="nama@email.com" required></div></div>
+      <div class="auth-field"><label for="authPassword">Sandi</label><div class="auth-input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg><input id="authPassword" type="password" autocomplete="current-password" placeholder="Masukkan sandi" required><button class="auth-password-toggle" id="authPasswordToggle" type="button" aria-label="Tampilkan sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div></div>
+      <div class="auth-button-stage" id="authButtonStage"><button class="btn auth-submit" id="authSubmit" type="submit">Masuk</button><span class="auth-hint" id="authHint">Lengkapi isian untuk masuk</span></div>
       <p class="auth-status" id="authStatus" aria-live="polite"></p>
     </form>
-    <div class="auth-foot">Login aman dengan Firebase Authentication</div>
+    <div class="auth-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path><path d="m9 12 2 2 4-4"></path></svg>Login terlindungi · Firebase Authentication</div>
   </div>
 </section>
 <div id="loading" class="loading"><div class="spinner"></div><strong>Menyiapkan ruang kerja…</strong><span class="small">Memuat data kredit dan pembayaran Anda</span></div>
@@ -1565,6 +1573,8 @@ function setupLogin() {
   const password = document.getElementById("authPassword");
   const button = document.getElementById("authSubmit");
   const stage = document.getElementById("authButtonStage");
+  const hint = document.getElementById("authHint");
+  const passwordToggle = document.getElementById("authPasswordToggle");
   const status = document.getElementById("authStatus");
   if (!form || !email || !password || !button || !stage) return;
 
@@ -1574,15 +1584,21 @@ function setupLogin() {
     button.classList.toggle("auth-ready", canLogin);
     button.setAttribute("aria-label", canLogin ? "Masuk ke KreditKu" : "Lengkapi email dan sandi untuk masuk");
     if (canLogin) button.style.transform = "";
+    if (hint) hint.textContent = canLogin ? "Siap masuk" : "Lengkapi isian untuk masuk";
   };
   const move = () => {
     if (ready() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const maxX = Math.max(0, stage.clientWidth - button.offsetWidth);
-    const maxY = Math.max(0, stage.clientHeight - button.offsetHeight);
+    const maxX = Math.max(0, stage.clientWidth - button.offsetWidth - 16);
+    const maxY = Math.max(0, stage.clientHeight - button.offsetHeight - 16);
     button.style.transform = "translate(" + Math.round(Math.random() * maxX) + "px," + Math.round(Math.random() * maxY) + "px)";
   };
   email.addEventListener("input", paint);
   password.addEventListener("input", paint);
+  passwordToggle?.addEventListener("click", () => {
+    const reveal = password.type === "password";
+    password.type = reveal ? "text" : "password";
+    passwordToggle.setAttribute("aria-label", reveal ? "Sembunyikan sandi" : "Tampilkan sandi");
+  });
   button.addEventListener("pointerenter", move);
   paint();
 
