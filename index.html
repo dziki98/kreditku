@@ -923,6 +923,8 @@ html[data-theme="dark"] body::before{
 
 .rownum{width:44px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
 body.auth-locked> :not(#authGate){display:none!important}
+body.auth-pending> :not(#loading){display:none!important}
+body.auth-pending #loading{display:grid!important}
 #authGate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 12% 12%,color-mix(in srgb,var(--mint) 90%,transparent),transparent 34%),radial-gradient(ellipse at 92% 86%,#dcece5b0,transparent 34%),linear-gradient(145deg,#f8faf9,var(--bg));overflow:hidden}
 #authGate:before,#authGate:after{content:"";position:absolute;border:1px solid #167a6017;border-radius:50%;pointer-events:none}
 #authGate:before{width:520px;height:520px;left:-260px;bottom:-290px;box-shadow:0 0 0 36px #167a6008,0 0 0 72px #167a6005}
@@ -963,8 +965,8 @@ html[data-theme=dark] .auth-hint{color:#9cb2c5}
 html[data-theme=dark] .auth-foot{border-color:#2a3f50}
 .logout-icon{width:38px;height:38px;display:grid;place-items:center;padding:0;border-radius:11px}
 .logout-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-</style></head><body>
-<section id="authGate" aria-label="Masuk ke KreditKu">
+</style></head><body class="auth-pending auth-locked">
+<section id="authGate" aria-label="Masuk ke KreditKu" hidden>
   <div class="auth-card">
     <div class="auth-brand"><img src="login-mark.png" alt=""><div><strong>Kredit<span>Ku</span></strong><small>Kelola kredit, raih masa depan</small></div></div>
     <div class="auth-meta"><div class="auth-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Akses pribadi</div><button id="authThemeToggle" class="auth-theme-toggle" type="button" aria-label="Aktifkan mode gelap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.8 8.8 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z"></path></svg><span id="authThemeLabel">Mode gelap</span></button></div>
@@ -1566,6 +1568,10 @@ window.__kkAuthReady = new Promise((resolve) => {
   if (!auth) {
     const status = document.getElementById("authStatus");
     if (status) status.textContent = "Firebase tidak dapat dimuat. Periksa koneksi lalu muat ulang.";
+    document.body.classList.remove("auth-pending");
+    document.body.classList.add("auth-locked");
+    const gate = document.getElementById("authGate");
+    if (gate) gate.hidden = false;
     resolve(false);
     return;
   }
@@ -1574,6 +1580,7 @@ window.__kkAuthReady = new Promise((resolve) => {
     if (user && !authorized) {
       try { await signOut(auth); } catch (err) { console.error("Logout akun tidak diizinkan gagal:", err); }
     }
+    document.body.classList.remove("auth-pending");
     document.body.classList.toggle("auth-locked", !authorized);
     const gate = document.getElementById("authGate");
     const form = document.getElementById("authForm");
@@ -1587,6 +1594,10 @@ window.__kkAuthReady = new Promise((resolve) => {
     console.error("Firebase Auth gagal:", err);
     const status = document.getElementById("authStatus");
     if (status) status.textContent = "Tidak dapat memeriksa sesi login. Muat ulang halaman.";
+    document.body.classList.remove("auth-pending");
+    document.body.classList.add("auth-locked");
+    const gate = document.getElementById("authGate");
+    if (gate) gate.hidden = false;
     resolve(false);
   });
 });
