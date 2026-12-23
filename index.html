@@ -1890,6 +1890,14 @@ function renderPayments(){const rows=filteredPayments(),total=rows.reduce((n,p)=
 function renderReport(){const q=$('reportSearch').value,rows=REPORT.credits.filter(c=>matches(c,q));$('reportHead').innerHTML='<tr><th>Pelanggan / Barang</th>'+SHORT.map(m=>'<th style="text-align:right">'+m+'</th>').join('')+'<th>Total setahun</th><th>% setahun</th></tr>';$('reportRows').innerHTML=rows.map(c=>'<tr><td><strong class="'+(c.arrears>0?'danger':'')+'">'+esc(titleCaseName(c.name))+'</strong><br><small class="small">'+esc(c.id)+' · '+esc(c.item)+'</small></td>'+c.profits.map((v,i)=>'<td class="amount '+(c.unpaid[i]>0?'overdue':'')+'" title="Sisa cicilan: '+money(c.unpaid[i])+'">'+(v?num(v):'—')+'</td>').join('')+'<td class="amount">'+money(c.profitYear)+'</td><td class="amount">'+pct(c.percentYear)+'</td></tr>').join('')||'<tr><td colspan="15" class="empty">Tidak ada data yang cocok.</td></tr>';$('reportFoot').innerHTML='<tr style="background:#eaf3ef"><td><b>TOTAL HASIL FILTER</b></td>'+SHORT.map((_,i)=>'<td class="amount">'+num(rows.reduce((n,c)=>n+c.profits[i],0))+'</td>').join('')+'<td class="amount">'+money(rows.reduce((n,c)=>n+c.profitYear,0))+'</td><td></td></tr>';}
 let multiPayCustomerKey='';
 function customerKey(v){return String(v||'').trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ');}
+function autoPaymentAmount(c,dateValue){
+ const payDate=dateValue||DATA.today,period=kwBulan(payDate),start=kwBulan(c.start);
+ const duePeriods=Math.max(0,Math.min(c.tenor,period-start+1));
+ if(!duePeriods)return c.installment;
+ const paid=DATA.payments.filter(p=>p.id===c.id&&p.date<=payDate).reduce((n,p)=>n+p.amount,0);
+ const arrears=Math.max(0,duePeriods*c.installment-paid);
+ return arrears>0?arrears:c.installment;
+}
 function renderPayOptions(){
  const q=$('paySearch').value.trim();
  const all=DATA.credits.filter(c=>!c.archived&&c.tenor*c.installment>DATA.payments.filter(p=>p.id===c.id).reduce((n,p)=>n+p.amount,0));
@@ -1900,10 +1908,10 @@ function renderPayOptions(){
  if(names.some(([key])=>key===previous)){select.value=previous;multiPayCustomerKey=previous;}else{select.value='';multiPayCustomerKey='';}
  const chosen=all.filter(c=>customerKey(c.name)===multiPayCustomerKey);
  $('multiPayCustomer').textContent=chosen.length?titleCaseName(chosen[0].name)+' · '+chosen.length+' kredit aktif dengan sisa cicilan':(q?(names.length?'Pilih nama pelanggan dari daftar di bawah.':'Pelanggan tidak ditemukan atau semua kreditnya sudah lunas.'):'Pilih nama pelanggan untuk menampilkan seluruh kredit aktifnya.');
- const prev={};document.querySelectorAll('[data-mpay-id]').forEach(el=>prev[el.dataset.mpayId]={checked:el.checked,amount:document.querySelector('[data-mpay-amount="'+el.dataset.mpayId+'"]')?.value||''});
+ const prev={};document.querySelectorAll('[data-mpay-id]').forEach(el=>{const input=document.querySelector('[data-mpay-amount="'+el.dataset.mpayId+'"]');prev[el.dataset.mpayId]={checked:el.checked,amount:input?.value||'',autoAmount:input?.dataset.mpDefault||''};});
  $('multiPayList').innerHTML=chosen.length?chosen.map(c=>{
-  const paid=DATA.payments.filter(p=>p.id===c.id).reduce((n,p)=>n+p.amount,0),remaining=Math.max(0,c.tenor*c.installment-paid),v=prev[c.id],checked=v?.checked||false,amount=v?.amount||Number(c.installment).toLocaleString('id-ID');
-  return '<div class="multi-pay-row"><label class="multi-pay-choice"><input type="checkbox" data-mpay-id="'+esc(c.id)+'" '+(checked?'checked':'')+'><span><strong>'+esc(c.item)+' — '+esc(c.id)+'</strong><small>Cicilan '+money(c.installment)+'/bulan · Sisa '+money(remaining)+'</small></span></label><div class="multi-pay-amount"><label>Nominal pembayaran (Rp)</label><input type="text" inputmode="numeric" data-mpay-amount="'+esc(c.id)+'" value="'+esc(amount)+'"></div></div>';
+  const paid=DATA.payments.filter(p=>p.id===c.id).reduce((n,p)=>n+p.amount,0),remaining=Math.max(0,c.tenor*c.installment-paid),v=prev[c.id],checked=v?.checked||false,automatic=autoPaymentAmount(c,$('payDate').value),keepManual=v&&v.amount&&Number(String(v.amount).replace(/[^0-9]/g,''))!==Number(String(v.autoAmount).replace(/[^0-9]/g,'')),amount=keepManual?v.amount:Number(automatic).toLocaleString('id-ID');
+  return '<div class="multi-pay-row"><label class="multi-pay-choice"><input type="checkbox" data-mpay-id="'+esc(c.id)+'" '+(checked?'checked':'')+'><span><strong>'+esc(c.item)+' — '+esc(c.id)+'</strong><small>Cicilan '+money(c.installment)+'/bulan · Sisa cicilan total '+money(remaining)+'</small></span></label><div class="multi-pay-amount"><label>Nominal pembayaran (Rp)</label><input type="text" inputmode="numeric" data-mpay-amount="'+esc(c.id)+'" data-mp-default="'+automatic+'" value="'+esc(amount)+'"></div></div>';
  }).join(''):'<p class="small">Belum ada pelanggan yang dipilih.</p>';
  $('paySelectAll').disabled=!chosen.length;$('paySelectAll').checked=!!chosen.length&&chosen.every(c=>!!prev[c.id]?.checked);updateMultiPayTotal();
 }
@@ -2030,7 +2038,7 @@ $('creditForm').onsubmit=e=>{e.preventDefault();if(PREVIEW)return;const p={tangg
 $('paySelectAll').onchange=e=>{document.querySelectorAll('[data-mpay-id]').forEach(el=>{el.checked=e.target.checked;});updateMultiPayTotal();};
 $('multiPayList').addEventListener('change',e=>{if(e.target.matches('[data-mpay-id]')){const boxes=[...document.querySelectorAll('[data-mpay-id]')];$('paySelectAll').checked=boxes.length>0&&boxes.every(x=>x.checked);updateMultiPayTotal();}});
 $('multiPayList').addEventListener('input',e=>{if(e.target.matches('[data-mpay-amount]')){const raw=e.target.value.replace(/[^0-9]/g,'');e.target.value=raw?Number(raw).toLocaleString('id-ID'):'';updateMultiPayTotal();}});
-$('payDate').addEventListener('change',updateMultiPayTotal);
+$('payDate').addEventListener('change',()=>{if(DATA)renderPayOptions();else updateMultiPayTotal();});
 document.addEventListener('click',e=>{const d=e.target.closest('[data-detail]'),p=e.target.closest('[data-receipt]'),a=e.target.closest('[data-archive]'),r=e.target.closest('[data-restore]');if(d)openDetail(d.dataset.detail);if(p)receipt(p.dataset.receipt);if(a)askArchive(a.dataset.archive);if(r)askRestore(r.dataset.restore);const ad=e.target.closest('[data-delete-archive]');if(ad)askPermanentDelete(ad.dataset.deleteArchive);const del=e.target.closest('[data-delete]');if(del)askDelete(Number(del.dataset.delete));});$('closeDetail').onclick=()=>$('detail').close();$('detailPay').onclick=()=>{$('detail').close();const c=DATA.credits.find(x=>x.id===detailId);$('paySearch').value=c?titleCaseName(c.name):'';multiPayCustomerKey='';renderPayOptions();if(c){$('payCustomerSelect').value=customerKey(c.name);multiPayCustomerKey=customerKey(c.name);renderPayOptions();}showPage('payment');};$('refresh').onclick=()=>load(false);
 $('archiveCancel').onclick=()=>{if(!busy){pendingArchive=null;$('archiveDialog').close();}};$('archiveConfirm').onclick=confirmArchiveAction;$('archiveDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else pendingArchive=null;});$('archiveSearch').oninput=()=>DATA&&renderArchived();
 $('archiveSelectAll').onclick=()=>{const visible=[...document.querySelectorAll('[data-archive-select]')],all=visible.length>0&&visible.every(x=>x.checked);visible.forEach(x=>{x.checked=!all;if(!all)archiveSelected.add(x.dataset.archiveSelect);else archiveSelected.delete(x.dataset.archiveSelect);});updateArchiveSelection();};
