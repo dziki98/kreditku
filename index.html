@@ -1757,8 +1757,9 @@ function kwLaporan(data,bulan,tahun){
     const n=Math.max(0,Math.min(c.tenor,per-start+1)),received=paid[c.id]||0,arrears=Math.max(0,n*c.installment-received),remaining=Math.max(0,c.tenor*c.installment-received);
     const profits=monthly.map((_,i)=>{const b=tahun*12+i;return b>=start&&b<=last?profitMonth:0;});profits.forEach((v,i)=>monthly[i]+=v);
     const unpaid=monthly.map((_,i)=>{const b=tahun*12+i;if(b<start||b>last||b>per)return 0;return Math.max(0,Math.min(c.installment,(b-start+1)*c.installment-received));});
-    const paidMonth=perPayments.filter(p=>p.id===c.id).reduce((n,p)=>n+p.amount,0);
-    return {...c,sale,profit,profitMonth,percentMonth:profitMonth/c.buy*100,profitYear:profits.reduce((a,b)=>a+b,0),percentYear:profits.reduce((a,b)=>a+b,0)/c.buy*100,profits,unpaid,received,remaining,arrears,paidMonth,scheduled:start<=per&&last>=per?c.installment:0,status:remaining===0?'Lunas':per<start?'Belum mulai':arrears===0?'Lunas':received>Math.max(0,n-1)*c.installment?'Bayar sebagian':'Belum bayar'};
+    const paidMonth=perPayments.filter(p=>p.id===c.id).reduce((n,p)=>n+p.amount,0),partPaid=c.installment>0&&received%c.installment>0;
+    const status=remaining===0?'Lunas':partPaid?'Bayar sebagian':per<start?(received>0?'Lunas':'Belum mulai'):arrears===0?'Lunas':received>Math.max(0,n-1)*c.installment?'Bayar sebagian':'Belum bayar';
+    return {...c,sale,profit,profitMonth,percentMonth:profitMonth/c.buy*100,profitYear:profits.reduce((a,b)=>a+b,0),percentYear:profits.reduce((a,b)=>a+b,0)/c.buy*100,profits,unpaid,received,remaining,arrears,paidMonth,scheduled:start<=per&&last>=per?c.installment:0,status};
   });
   return {credits,monthly,profitMonth:monthly[bulan-1],profitYear:monthly.reduce((a,b)=>a+b,0),arrears:credits.reduce((n,c)=>n+c.arrears,0),receipts:perPayments.reduce((n,p)=>n+p.amount,0),remaining:credits.reduce((n,c)=>n+c.remaining,0),active:credits.filter(c=>c.remaining>0).length,late:credits.filter(c=>c.arrears>0).length,scheduled:credits.reduce((n,c)=>n+c.scheduled,0)};
 }
@@ -1891,12 +1892,11 @@ function renderReport(){const q=$('reportSearch').value,rows=REPORT.credits.filt
 let multiPayCustomerKey='';
 function customerKey(v){return String(v||'').trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ');}
 function autoPaymentAmount(c,dateValue){
- const payDate=dateValue||DATA.today,period=kwBulan(payDate),start=kwBulan(c.start);
- const duePeriods=Math.max(0,Math.min(c.tenor,period-start+1));
- if(!duePeriods)return c.installment;
+ const payDate=dateValue||DATA.today,installment=Number(c.installment)||0;
+ if(!installment)return 0;
  const paid=DATA.payments.filter(p=>p.id===c.id&&p.date<=payDate).reduce((n,p)=>n+p.amount,0);
- const arrears=Math.max(0,duePeriods*c.installment-paid);
- return arrears>0?arrears:c.installment;
+ const partPaid=paid%installment;
+ return partPaid>0?installment-partPaid:installment;
 }
 function renderPayOptions(){
  const q=$('paySearch').value.trim();
